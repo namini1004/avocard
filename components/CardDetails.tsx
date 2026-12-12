@@ -43,9 +43,11 @@ function Pair({
 export function CardChoiceDetails({
   card: c,
   maximum = false,
+  year = false,
 }: {
   card: CardChoice;
   maximum?: boolean;
+  year?: boolean;
 }) {
   const fee = maximum ? c.maxFee : c.annualFee;
   const spend = maximum ? c.maximumSpend : c.totalSpend;
@@ -69,8 +71,14 @@ export function CardChoiceDetails({
         <p>{c.summary}</p>
       </div>
       <div className="detail-rate">
-        <span>{maximum ? "최대 피킹률 예시" : "예상 피킹률"}</span>
-        <strong>{percent(rate)}</strong>
+        <span>
+          {maximum
+            ? "최대 피킹률 예시"
+            : year
+              ? "1년 평균 피킹률"
+              : "예상 피킹률"}
+        </span>
+        <strong>{percent(year ? c.annualRate : rate)}</strong>
       </div>
       <dl>
         <Pair label="월 사용액" value={won(spend)} />
@@ -82,11 +90,23 @@ export function CardChoiceDetails({
           value={won(maximum ? c.maxGross : c.grossBenefit)}
         />
         <Pair label={"연회비 " + won(fee) + " ÷ 12"} value={won(-fee / 12)} />
-        <Pair label="월 순혜택" value={won(net)} highlight />
+        <Pair
+          label={year ? "이번 달 순혜택" : "월 순혜택"}
+          value={won(net)}
+          highlight={!year}
+        />
+        {year && <Pair label="이번 달 피킹률" value={percent(rate)} />}
         <Pair
           label="이 소비를 유지한 1년 순혜택"
           value={won(maximum ? net * 12 : c.annualBenefit)}
         />
+        {!maximum && (
+          <Pair
+            label={year ? "월평균 순혜택" : "1년 평균 피킹률"}
+            value={year ? won(c.annualBenefit / 12) : percent(c.annualRate)}
+            highlight={year}
+          />
+        )}
       </dl>
       {net < 0 && (
         <p className="warning">
@@ -121,10 +141,15 @@ export function CardChoiceDetails({
         )
       )}
       <h3>실적과 월 한도</h3>
-      {c.minimumSpend > 0 ? (
+      {c.minimumSpend > 0 || c.tiers.length > 1 ? (
         <>
           <dl>
-            <Pair label="최소 전월실적" value={money(c.minimumSpend)} />
+            <Pair
+              label="최소 전월실적"
+              value={
+                c.minimumSpend ? money(c.minimumSpend) : "기본 혜택 조건 없음"
+              }
+            />
             <Pair
               label={
                 "전월 " +
@@ -208,8 +233,8 @@ export function CardChoiceDetails({
         <p className="caption">계산에서 제외한 혜택: {c.omitted.join(", ")}</p>
       )}
       <p className="caption">
-        실제 청구 금액은 카드사의 가맹점 분류와 승인 시점에 따라 다를 수
-        있습니다.
+        자료 기준 {c.source.date} · 실제 청구 금액은 카드사의 가맹점 분류와 승인
+        시점에 따라 다를 수 있습니다.
       </p>
       <a
         className="text-action"
@@ -243,7 +268,8 @@ export function Comparison({ cards }: { cards: CardChoice[] }) {
         <tbody>
           {(
             [
-              ["피킹률", (c) => percent(c.pickingRate)],
+              ["이번 달 피킹률", (c) => percent(c.pickingRate)],
+              ["1년 평균 피킹률", (c) => percent(c.annualRate)],
               ["월 순혜택", (c) => won(c.netBenefit)],
               ["연 순혜택", (c) => won(c.annualBenefit)],
               ["할인·적립", (c) => won(c.grossBenefit)],

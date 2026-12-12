@@ -83,6 +83,12 @@ export type VerifiedBenefitRule = {
   label: string;
   appliesTo: BenefitCategory[] | "all";
   merchantScope: string[];
+  eligibleMerchants?: string[];
+  stackable?: boolean;
+  // Applied to the portion of a payment exceeding the preferred-rate cap.
+  excessRate?: number;
+  excludeRewardedSpend?: boolean;
+  requireItemized?: boolean;
   rewardType: "discount" | "cashback" | "point";
   rewardBands: RewardBand[];
   requiredTags?: string[];
@@ -129,6 +135,7 @@ export type PerformancePolicy = {
   defaultWeight: number;
   categoryWeights?: Partial<Record<BenefitCategory, number>>;
   excludedTags: string[];
+  excludeRewardedSpend?: boolean;
   description: string;
 };
 
@@ -150,6 +157,8 @@ export type VerifiedCard = {
   summary: string;
   advertisedBenefit: string;
   annualFee: number;
+  pointValue?: number;
+  priorityCategory?: BenefitCategory;
   overseasAnnualFee?: number;
   performance: PerformancePolicy;
   capTiers: CardCapTier[];

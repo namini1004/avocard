@@ -29,6 +29,7 @@ export { CardChoiceDetails } from "./CardDetails";
 
 const modes: Record<ChoiceMode, string> = {
   benefit: "내 소비 기준",
+  year: "1년 평균",
   maximum: "최대 피킹률 예시",
   easy: "무실적·무한도",
 };
@@ -188,9 +189,18 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
   const [changed, setChanged] = useState(false);
   const { input, cards } = result;
   const max = mode === "maximum";
+  const year = mode === "year";
+  const [includeLoss, setIncludeLoss] = useState(false);
+  const netFor = (c: CardChoice) =>
+    max ? c.maximumBenefit : year ? c.annualBenefit / 12 : c.netBenefit;
+  const rateFor = (c: CardChoice) =>
+    max ? c.maximumRate : year ? c.annualRate : c.pickingRate;
   const rows = cards.filter((c) => matches(c, filter, mode));
   if (max)
     rows.sort((a, b) => b.maximumRate - a.maximumRate || a.maxFee - b.maxFee);
+  if (year) rows.sort((a, b) => b.annualRate - a.annualRate);
+  const positive = rows.filter((c) => netFor(c) > 0);
+  const visible = includeLoss || !positive.length ? rows : positive;
   const selected = cards.filter((c) => chosen.includes(c.slug));
   const active = Object.keys(defaults).filter(
     (k) =>
@@ -221,7 +231,8 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
     setResult(data);
     setChanged(true);
     close();
-    jump("benefit");
+    setIncludeLoss(false);
+    jump(year ? "year" : "benefit");
   }
   const Title = campaign ? "h2" : "h1";
   const spendLabel =
@@ -248,7 +259,9 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
             <p>
               {max
                 ? "카드별로 유리한 소비 예시입니다. 월 사용액과 조건이 다릅니다."
-                : "할인과 적립에서 월 연회비를 뺀 순혜택을 비교합니다."}
+                : year
+                  ? "같은 소비를 12개월 반복할 때 실적 변동과 연회비를 반영합니다."
+                  : "월 순혜택은 할인·적립에서 연회비의 1/12을 뺀 금액입니다."}
             </p>
             {!max && (
               <button className="budget" onClick={() => edit()}>
@@ -264,9 +277,23 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
                 <button
                   key={m}
                   aria-pressed={mode === m}
-                  onClick={() => setMode(m)}
+                  aria-label={modes[m]}
+                  onClick={() => {
+                    setMode(m);
+                    setIncludeLoss(false);
+                  }}
                 >
-                  {modes[m]}
+                  <span className="full-label">{modes[m]}</span>
+                  <span className="compact-label">
+                    {
+                      {
+                        benefit: "내 소비",
+                        year: "1년 평균",
+                        maximum: "최대 예시",
+                        easy: "무실적·무한도",
+                      }[m]
+                    }
+                  </span>
                 </button>
               ))}
             </div>
@@ -301,14 +328,13 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
             </div>
           )}
           <p role="status" className="sr-only">
-            {modes[mode]} {rows.length}개 {rows[0]?.name}{" "}
-            {rows[0] &&
-              percent(max ? rows[0].maximumRate : rows[0].pickingRate)}
+            {modes[mode]} {visible.length}개 {rows[0]?.name}{" "}
+            {rows[0] && percent(rateFor(rows[0]))}
           </p>
           <ol className="ranking-list">
-            {rows.map((c, i) => {
+            {visible.map((c, i) => {
               const checked = chosen.includes(c.slug);
-              const net = max ? c.maximumBenefit : c.netBenefit;
+              const net = netFor(c);
               return (
                 <li key={c.slug} className="rank-item">
                   <button
@@ -328,13 +354,18 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
                           : " · 무실적"}
                       </span>
                       <strong>{c.name}</strong>
-                      <span className="reason">{explanation(c, max)}</span>
+                      <span className="reason">
+                        {year
+                          ? "연 순혜택 " + won(c.annualBenefit)
+                          : explanation(c, max)}
+                      </span>
                     </span>
                     <span className={"return" + (net < 0 ? " deficit" : "")}>
-                      <strong>
-                        {percent(max ? c.maximumRate : c.pickingRate)}
-                      </strong>
-                      <span>월 {won(net)}</span>
+                      <strong>{percent(rateFor(c))}</strong>
+                      <span>
+                        {year ? "월평균 " : "월 "}
+                        {won(net)}
+                      </span>
                     </span>
                     <ChevronRight className="chevron" size={18} />
                   </button>
@@ -352,6 +383,16 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
               );
             })}
           </ol>
+          {positive.length > 0 && rows.length > positive.length && (
+            <button
+              className="loss-toggle"
+              aria-expanded={includeLoss}
+              onClick={() => setIncludeLoss((v) => !v)}
+            >
+              순혜택이 없는 카드 {rows.length - positive.length}개{" "}
+              {includeLoss ? "접기" : "보기"}
+            </button>
+          )}
           {!rows.length && (
             <div className="empty">
               <p>조건에 맞는 카드가 없습니다.</p>
@@ -416,7 +457,7 @@ export function CardExplorer({ initial, campaign, personal, compare }: Props) {
             </div>
           }
         >
-          <CardChoiceDetails card={detail} maximum={max} />
+          <CardChoiceDetails card={detail} maximum={max} year={year} />
         </Sheet>
       )}
       {panel === "select" && (

@@ -4,11 +4,7 @@ import type {
   VerifiedCard,
   VerifiedBenefitRule,
 } from "../data/verified-card-types.ts";
-import {
-  calculateMonth,
-  calculateQualifyingSpend,
-  formatWon,
-} from "./calculate-v2.ts";
+import { projectYear, formatWon } from "./calculate-v2.ts";
 import {
   initialDiscovery,
   type CardChoice,
@@ -31,6 +27,8 @@ export function isSimpleCard(card: VerifiedCard) {
       (rule) =>
         rule.appliesTo === "all" &&
         !rule.requiredTags?.length &&
+        !rule.eligibleMerchants?.length &&
+        !rule.requireItemized &&
         !rule.minPreviousSpend &&
         rule.monthlyCap === undefined &&
         rule.monthlyCountCap === undefined &&
@@ -53,13 +51,29 @@ const groups: Record<string, string> = {
   recurring: "정기결제",
   transit: "교통",
   cinema: "영화",
+  focus: "주요 혜택",
+  extra: "추가 혜택",
+  food: "식음료",
+  shopping: "쇼핑",
+  culture: "구독·멤버십",
+  market: "전통시장",
+  basic: "매일 할인",
+  life: "생활",
+  recurringPay: "간편결제",
 };
 function limits(card: VerifiedCard, tier: CardCapTier) {
   const parts = [];
   if (tier.totalCap !== undefined)
     parts.push("합계 " + formatWon(tier.totalCap));
   for (const [key, value] of Object.entries(tier.groupCaps ?? {}))
-    parts.push(groups[key] + " " + formatWon(value));
+    if (value > 0)
+      parts.push(
+        (groups[key] ?? key) +
+          " " +
+          (card.pointValue
+            ? value.toLocaleString("ko-KR") + "M"
+            : formatWon(value)),
+      );
   for (const [id, value] of Object.entries(tier.ruleCaps ?? {}))
     parts.push(
       card.benefitRules.find((r) => r.id === id)?.label +
@@ -85,7 +99,7 @@ function rateLabel(rule: VerifiedBenefitRule) {
 const illustrations = verifiedCards.map((card) => {
   const example = parseDiscoveryInput(exampleFor(card.slug));
   const payments = buildConfirmedTransactions(example);
-  const best = calculateMonth(card, payments, payments);
+  const { current: best } = projectYear(card, payments, payments);
   return {
     card,
     example,
@@ -119,11 +133,12 @@ export function discoverCards(
     ? buildConfirmedTransactions(input.previous)
     : now;
   const choices: CardChoice[] = illustrations.map(({ card, ...example }) => {
-    const calculation = calculateMonth(card, now, prior);
-    const repeat = input.previous
-      ? calculateMonth(card, now, now)
-      : calculation;
-    const qualifyingSpend = calculateQualifyingSpend(card, now);
+    const {
+      current: calculation,
+      next: repeat,
+      annualBenefit,
+    } = projectYear(card, now, prior);
+    const qualifyingSpend = calculation.nextQualifyingSpend;
     const { minimumSpend } = card.performance;
     const simple = isSimpleCard(card);
     const conditions: string[] = [];
@@ -131,7 +146,7 @@ export function discoverCards(
     if (
       card.benefitRules.some((r) =>
         r.requiredTags?.some((t) =>
-          ["night", "weekend", "day", "evening"].includes(t),
+          ["night", "weekend", "day", "evening", "lunch"].includes(t),
         ),
       )
     )
@@ -179,7 +194,7 @@ export function discoverCards(
           saving: row.saving,
           spend: row.spend,
           count: row.transactionCount,
-          rate: rateLabel(rule),
+          rate: rateLabel(rule) + (card.pointValue ? " M" : ""),
         };
       }),
       source: {
@@ -194,7 +209,8 @@ export function discoverCards(
       feeShortfall: Math.max(0, -netBenefit),
       pickingRate,
       // Keep the same card variant for the year, even if only last month had overseas purchases.
-      annualBenefit: grossBenefit + 11 * repeat.grossBenefit - monthlyFee * 12,
+      annualBenefit,
+      annualRate: (annualBenefit / (input.total * 12)) * 100,
       repeatedRate: ((repeat.grossBenefit - monthlyFee) / input.total) * 100,
       previousTotal: input.previous?.total ?? input.total,
       previousSpend,
@@ -218,7 +234,9 @@ export function discoverCards(
     (a, b) =>
       (input.mode === "maximum"
         ? b.maximumRate - a.maximumRate
-        : b.pickingRate - a.pickingRate) ||
+        : input.mode === "year"
+          ? b.annualRate - a.annualRate
+          : b.pickingRate - a.pickingRate) ||
       Number(b.simple) - Number(a.simple) ||
       a.annualFee - b.annualFee,
   );

@@ -6,7 +6,16 @@ import {
 } from "./discovery-types.ts";
 import type { ScenarioTransaction } from "../data/verified-card-types.ts";
 
-const times = ["", "morning", "day", "afternoon", "evening", "late", "night"];
+const times = [
+  "",
+  "morning",
+  "day",
+  "lunch",
+  "afternoon",
+  "evening",
+  "late",
+  "night",
+];
 export function readMonth(value: unknown, prior = false): Month {
   if (!value || typeof value !== "object")
     throw new Error("소비 금액을 확인해주세요.");
@@ -60,7 +69,7 @@ export function parseDiscoveryInput(value: unknown): DiscoveryInput {
   const month = readMonth(value);
   const input = value as DiscoveryInput;
   if (
-    !["easy", "benefit", "maximum"].includes(input.mode) ||
+    !["easy", "benefit", "maximum", "year"].includes(input.mode) ||
     !["all", "credit", "check"].includes(input.cardType)
   )
     throw new Error("카드 선택 조건을 확인해주세요.");
@@ -93,6 +102,7 @@ const misc: Record<string, string[]> = {
   CGV: ["cinema"],
   "CGV 온라인 예매": ["cinema", "cgv_online"],
   롯데시네마: ["cinema"],
+  메가박스: ["cinema_other"],
 };
 
 function tagsFor(e: Expense, channel: ScenarioTransaction["channel"]) {
@@ -105,6 +115,7 @@ function tagsFor(e: Expense, channel: ScenarioTransaction["channel"]) {
     time === "night" ||
     (!time && e.night);
   if (time === "morning" || time === "day") tags.push("day");
+  if (time === "lunch") tags.push("day", "lunch");
   if (time === "late" || time === "evening") tags.push("evening");
   if (
     night &&
@@ -115,6 +126,7 @@ function tagsFor(e: Expense, channel: ScenarioTransaction["channel"]) {
     tags.push("night", "mr_life_night");
   if (category === "transport") tags.push("public_transport");
   if (category === "taxi") tags.push("taxi");
+  if (category === "fuel") tags.push("fuel_purchase");
   if (category === "shopping") {
     if (at("쿠팡", "네이버페이", "컬리", "SSG.COM", "배민B마트"))
       tags.push("macao_shopping");
@@ -125,9 +137,15 @@ function tagsFor(e: Expense, channel: ScenarioTransaction["channel"]) {
   if (category === "mart") {
     if (at("이마트", "롯데마트", "홈플러스")) tags.push("major_mart");
     if (at("이마트", "트레이더스", "롯데마트")) tags.push("plan_mart");
-    if (!at("미지정")) tags.push("macao_shopping");
+    if (!at("미지정", "농협하나로마트")) tags.push("macao_shopping");
   }
-  if (category === "fuel" && !at("미지정")) tags.push("major_fuel");
+  if (category === "fuel" && !at("미지정", "농협주유소"))
+    tags.push("major_fuel");
+  if (category === "telecom") tags.push("phone_bill");
+  if (e.autopay && ["ott", "telecom", "etc"].includes(category))
+    tags.push("recurring");
+  if (e.direct && ["coffee", "convenience"].includes(category))
+    tags.push("direct");
   if (e.weekend && ["mart", "fuel"].includes(category)) tags.push("weekend");
   if (category === "coffee") {
     if (at("스타벅스", "이디야")) tags.push("coffee_chain");

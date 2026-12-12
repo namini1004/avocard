@@ -8,7 +8,7 @@ import type {
 const reviewed = "2026-12-12";
 const shinhan = (id: string) =>
   "https://www.shinhancard.com/pconts/html/card/apply/" + id + ".html";
-const regulated = [
+export const regulated = [
   "tax",
   "utility",
   "apartment_fee",
@@ -31,10 +31,10 @@ const links = {
   london: "https://m.lottecard.co.kr/app/LPCDXAA_V020.lc",
   modu: "https://www.bccard.com/app/card/CreditCardMain.do?gdsno=103112",
 };
-type Rule = Omit<VerifiedBenefitRule, "sourceId" | "rewardType"> & {
+export type Rule = Omit<VerifiedBenefitRule, "sourceId" | "rewardType"> & {
   rewardType?: VerifiedBenefitRule["rewardType"];
 };
-function rate(
+export function rate(
   id: string,
   label: string,
   appliesTo: Rule["appliesTo"],
@@ -53,7 +53,7 @@ function rate(
     ...extra,
   };
 }
-function tiers(
+export function tiers(
   levels: number[],
   caps: Record<string, number[]>,
   totals?: number[],
@@ -71,7 +71,7 @@ function tiers(
     ),
   }));
 }
-type Product = {
+export type Product = {
   slug: string;
   name: string;
   issuer: string;
@@ -83,12 +83,13 @@ type Product = {
   tips: string[];
   limits?: CardCapTier[];
   performance?: string[];
+  excludeRewardedSpend?: boolean;
   description?: string;
   omitted?: string[];
   check?: boolean;
   overseasAnnualFee?: number;
 };
-function product(p: Product): VerifiedCard {
+export function product(p: Product): VerifiedCard {
   const minimumSpend = p.limits?.[0].minPreviousSpend ?? 0;
   const sourceId = p.slug + "-issuer";
   return {
@@ -105,7 +106,12 @@ function product(p: Product): VerifiedCard {
       minimumSpend,
       defaultWeight: 1,
       excludedTags: p.performance ?? [],
-      description: p.description ?? "전월실적 조건이 없습니다.",
+      excludeRewardedSpend: p.excludeRewardedSpend,
+      description:
+        p.description ??
+        (minimumSpend
+          ? "전월 인정 실적에 따라 이번 달 혜택이 결정됩니다."
+          : "전월실적 조건이 없습니다."),
     },
     capTiers: p.limits ?? [
       { id: "none", label: "실적 조건 없음", minPreviousSpend: 0 },

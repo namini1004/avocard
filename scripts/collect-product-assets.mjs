@@ -33,11 +33,31 @@ const products = {
   "digiloca-london": lotte(14718),
 };
 
+if (process.argv[2] === "--archive") {
+  const { archiveIds } = await import("../data/naver-ids.ts");
+  const { readArchive } = await import("./naver-archive.mjs");
+  const archive = readArchive();
+  for (const [slug, id] of Object.entries(archiveIds)) {
+    if (slug in products) continue;
+    const url = archive.find((a) => Number(a.id) === id).c.cardImageUrl;
+    if (new URL(url).origin !== "https://vertical.pstatic.net")
+      throw Error("Unexpected asset host");
+    products[slug] = url;
+  }
+}
 await mkdir("public/cards", { recursive: true });
 for (const [slug, url] of Object.entries(products)) {
-  if (process.argv[2] && slug !== process.argv[2]) continue;
+  if (process.argv[2] === "--archive") {
+    if (!url.includes("vertical.pstatic.net")) continue;
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+  } else if (process.argv[2] && slug !== process.argv[2]) continue;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if ([403, 429].includes(response.status)) {
+      console.error("Stopped at", slug, response.status);
+      process.exitCode = 1;
+      break;
+    }
     if (!response.ok) throw new Error(String(response.status));
     const buffer = Buffer.from(await response.arrayBuffer());
     const asset = sharp(buffer);

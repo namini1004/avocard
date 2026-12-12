@@ -99,8 +99,8 @@ function MonthEditor({
       </div>
       <h3>자주 쓰는 곳</h3>
       <p className="caption">
-        남은 금액은 국내 일반 결제로 계산합니다. 결제 횟수만큼 금액을 균등하게
-        나누고, 서로 다른 날에 쓴 것으로 봅니다.
+        남은 금액에는 국내 일반 결제의 기본 혜택만 적용합니다. 결제 횟수만큼
+        금액을 균등하게 나누고, 서로 다른 날에 쓴 것으로 봅니다.
       </p>
       <div className="categories">
         {expenseOptions.map((opt) => (
@@ -195,6 +195,7 @@ function MonthEditor({
                   <option value="">시간 미지정</option>
                   <option value="morning">07~09시</option>
                   <option value="day">09~15시</option>
+                  <option value="lunch">점심 11~14시</option>
                   <option value="afternoon">15~18시</option>
                   <option value="evening">18~21시</option>
                   <option value="late">21~22시</option>

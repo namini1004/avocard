@@ -1,0 +1,297 @@
+{
+  "digiloca-london": {
+    "id": "10304",
+    "name": "디지로카 London",
+    "issuer": "롯데카드",
+    "fee": 20000,
+    "min": 0,
+    "url": "https://m.lottecard.co.kr/app/LPCDXBA_V100.lc?vtCdKndC=P14718-A14718"
+  },
+  "shinhan-mr-life": {
+    "id": "1408",
+    "name": "신한카드 Mr.Life",
+    "issuer": "신한카드",
+    "fee": 15000,
+    "overseasAnnualFee": 18000,
+    "min": 300000,
+    "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1187937_2207.html"
+  },
+  "loca-likit-1-5": {
+    "id": "10615",
+    "name": "LOCA LIKIT 1.5",
+    "issuer": "롯데카드",
+    "fee": 10000,
+    "min": 0,
+    "url": "https://m.lottecard.co.kr/app/LPCDXBA_V100.lc?vtCdKndC=P15830-A15830"
+  },
+  "samsung-id-simple": {
+    "id": "10157",
+    "name": "삼성 iD SIMPLE 카드",
+    "issuer": "삼성카드",
+    "fee": 7000,
+    "min": 0,
+    "url": "https://www.samsungcard.com/personal/card/cardfinder/UHPPCA0102M0.jsp?code=AAP1767"
+  },
+  "loca-likit-2-0": {
+    "id": "10616",
+    "name": "LOCA LIKIT 2.0",
+    "issuer": "롯데카드",
+    "fee": 20000,
+    "min": 0,
+    "url": "https://m.lottecard.co.kr/app/LPCDXBA_V100.lc?vtCdKndC=P15835-A15835"
+  },
+  "shinhan-simple": {
+    "id": "10589",
+    "name": "신한카드 Simple Plan",
+    "issuer": "신한카드",
+    "fee": 15000,
+    "overseasAnnualFee": 18000,
+    "min": 0,
+    "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1237253_2207.html"
+  },
+  "sh-modu": {
+    "id": "10355",
+    "name": "신한 모두의카드",
+    "issuer": "신한카드",
+    "fee": 7000,
+    "overseasAnnualFee": 10000,
+    "min": 300000,
+    "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1225543_2207.html"
+  },
+  "shinhan-simple-plus": {
+    "id": "10590",
+    "name": "신한카드 Simple Plan+",
+    "issuer": "신한카드",
+    "fee": 47000,
+    "overseasAnnualFee": 50000,
+    "min": 0,
+    "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1237252_2207.html"
+  },
+  "shinhan-discount": {
+    "id": "10490",
+    "name": "신한카드 Discount Plan",
+    "issuer": "신한카드",
+    "fee": 15000,
+    "min": 400000,
+    "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1232369_2207.html"
+  },
+  "nh-pay": {
+    "id": "10187",
+    "name": "zgm.the pay카드",
+    "issuer": "NH농협카드",
+    "fee": 12000,
+    "min": 0,
+    "url": "https://card.nonghyup.com/servlet/IpCc2021R.act?CD_WRS_SQNO=90010178"
+  },
+  "ibk-point": {
+    "id": "10451",
+    "name": "IBK 포인트 신용카드",
+    "issuer": "IBK기업은행",
+    "fee": 21000,
+    "overseasAnnualFee": 22000,
+    "min": 500000,
+    "url": "https://www.ibk.co.kr/cardbiz/detailBizNew.ibk?PDLN_CD=12&PDGR_CD=11&PDTM_CD=347&PDCD=0001"
+  },
+  "bc-modu": {
+    "id": "10268",
+    "name": "BC 바로 모두의카드",
+    "issuer": "BC카드",
+    "fee": 6000,
+    "overseasAnnualFee": 7000,
+    "min": 300000,
+    "url": "https://www.bccard.com/app/card/CreditCardMain.do?gdsno=103112"
+  },
+  "ibk-point-38": {
+    "id": "10450",
+    "name": "IBK 포인트 3.8 신용카드",
+    "issuer": "IBK기업은행",
+    "fee": 37000,
+    "overseasAnnualFee": 38000,
+    "min": 500000,
+    "url": "https://www.ibk.co.kr/cardbiz/detailBizNew.ibk?PDLN_CD=12&PDGR_CD=11&PDTM_CD=347&PDCD=0003"
+  },
+  "bc-onoff": {
+    "id": "10540",
+    "name": "BC 바로 On&Off 카드",
+    "issuer": "BC카드",
+    "fee": 5000,
+    "min": 300000,
+    "url": "https://www.bccard.com/app/card/CreditCardMain.do?gdsno=102040"
+  },
+  "bc-macao": {
+    "id": "10398",
+    "name": "BC 바로 MACAO 카드",
+    "issuer": "BC카드",
+    "fee": 12000,
+    "min": 300000,
+    "url": "https://www.bccard.com/app/card/CreditCardMain.do?gdsno=101010"
+  },
+  "bc-clear": {
+    "id": "10169",
+    "name": "BC 바로 클리어 플러스",
+    "issuer": "BC카드",
+    "fee": 5000,
+    "min": 150000,
+    "url": "https://www.bccard.com/app/card/CreditCardMain.do?gdsno=101922"
+  },
+  "bc-zone": {
+    "id": "10554",
+    "name": "BC 바로 ZONE 카드",
+    "issuer": "BC카드",
+    "fee": 19000,
+    "min": 300000,
+    "url": "https://www.bccard.com/app/card/CreditCardMain.do?gdsno=104520"
+  },
+  "samsung-modu": {
+    "id": "10349",
+    "name": "모두의카드 삼성카드",
+    "issuer": "삼성카드",
+    "fee": 10000,
+    "min": 400000,
+    "url": "https://www.samsungcard.com/personal/card/cardfinder/UHPPCA0102M0.jsp?code=AAP1830"
+  },
+  "kb-modu": {
+    "id": "10267",
+    "name": "KB 모두의카드",
+    "issuer": "KB국민카드",
+    "fee": 8000,
+    "min": 300000,
+    "url": "https://m.kbcard.com/CRD/DVIEW/MCAMCXHIACRC0002?allianceCode=09321&mainCC=b"
+  },
+  "hd-z-work": {
+    "id": "10338",
+    "name": "현대카드Z work Edition2",
+    "issuer": "현대카드",
+    "fee": 20000,
+    "min": 500000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZWE2"
+  },
+  "hd-zero-point": {
+    "id": "10323",
+    "name": "현대카드ZERO Edition3(포인트형)",
+    "issuer": "현대카드",
+    "fee": 15000,
+    "min": 0,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=MZROE3"
+  },
+  "hd-z-family": {
+    "id": "10337",
+    "name": "현대카드Z family Edition2",
+    "issuer": "현대카드",
+    "fee": 20000,
+    "min": 500000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZFE2"
+  },
+  "hd-zero-up": {
+    "id": "10497",
+    "name": "현대카드 ZERO Up",
+    "issuer": "현대카드",
+    "fee": 30000,
+    "min": 0,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZRUP"
+  },
+  "hd-mm": {
+    "id": "10335",
+    "name": "현대카드MM",
+    "issuer": "현대카드",
+    "fee": 70000,
+    "min": 500000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=MPE4"
+  },
+  "hd-z-play": {
+    "id": "10339",
+    "name": "현대카드Z play",
+    "issuer": "현대카드",
+    "fee": 20000,
+    "min": 500000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZOE2"
+  },
+  "hd-x-save": {
+    "id": "10499",
+    "name": "현대카드 X Save",
+    "issuer": "현대카드",
+    "fee": 30000,
+    "min": 500000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=XSAV"
+  },
+  "hd-x-cut": {
+    "id": "10498",
+    "name": "현대카드 X Cut",
+    "issuer": "현대카드",
+    "fee": 30000,
+    "min": 500000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=XCUT"
+  },
+  "hd-m": {
+    "id": "10334",
+    "name": "현대카드M",
+    "issuer": "현대카드",
+    "fee": 30000,
+    "min": 500000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ME4"
+  },
+  "hyundai-zero-edition3-discount": {
+    "id": "10322",
+    "name": "현대카드ZERO Edition3(할인형)",
+    "issuer": "현대카드",
+    "fee": 15000,
+    "min": 0,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZROE3"
+  },
+  "hd-t": {
+    "id": "10534",
+    "name": "현대카드T",
+    "issuer": "현대카드",
+    "fee": 15000,
+    "min": 0,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=HCT"
+  },
+  "hd-o": {
+    "id": "10531",
+    "name": "현대카드O",
+    "issuer": "현대카드",
+    "fee": 15000,
+    "min": 400000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=HCO"
+  },
+  "hd-s": {
+    "id": "10532",
+    "name": "현대카드S",
+    "issuer": "현대카드",
+    "fee": 15000,
+    "min": 400000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=HCS"
+  },
+  "hana-travelog-plus": {
+    "id": "10597",
+    "name": "트래블로그+(플러스) 신용카드",
+    "issuer": "하나카드",
+    "fee": 20000,
+    "min": 0,
+    "url": "https://m.hanacard.co.kr/MKCDCM1010M.web?CD_PD_SEQ=18973"
+  },
+  "hd-h": {
+    "id": "10530",
+    "name": "현대카드H",
+    "issuer": "현대카드",
+    "fee": 15000,
+    "min": 400000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=HCH"
+  },
+  "hd-d": {
+    "id": "10529",
+    "name": "현대카드D",
+    "issuer": "현대카드",
+    "fee": 15000,
+    "min": 400000,
+    "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=HCD"
+  },
+  "nh20-haebom": {
+    "id": "2206",
+    "name": "NH20 해봄카드",
+    "issuer": "NH농협카드",
+    "fee": 10000,
+    "min": 300000,
+    "url": "https://card.nonghyup.com/servlet/IpCc2021R.act?CD_WRS_SQNO=90000372"
+  }
+}

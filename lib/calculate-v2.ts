@@ -40,6 +40,7 @@ type RuleSaving = {
 export type MonthlyCalculation = {
   currentSpend: number;
   previousQualifyingSpend: number;
+  nextQualifyingSpend: number;
   grossBenefit: number;
   monthlyFee: number;
   netBenefit: number;
@@ -315,13 +316,16 @@ function appliesToCategory(rule: VerifiedBenefitRule, category: BenefitCategory)
 function ruleScopeMatches(rule: VerifiedBenefitRule, transaction: ScenarioTransaction) {
   return (
     appliesToCategory(rule, transaction.category) &&
+    (!rule.eligibleMerchants || rule.eligibleMerchants.includes(transaction.merchant)) &&
+    (!rule.requireItemized || transaction.id !== "general") &&
     tagsMatch(transaction, rule.requiredTags) &&
     !(rule.excludedTags ?? []).some((tag) => transaction.tags.includes(tag))
   );
 }
 
-export function calculateQualifyingSpend(card: VerifiedCard, transactions: ScenarioTransaction[]) {
+export function calculateQualifyingSpend(card: VerifiedCard, transactions: ScenarioTransaction[], excluded?: Set<ScenarioTransaction>) {
   return transactions.reduce((sum, transaction) => {
+    if (excluded?.has(transaction)) return sum;
     if (card.performance.excludedTags.some((tag) => transaction.tags.includes(tag))) return sum;
 
     const matchingWeights = card.benefitRules
@@ -381,16 +385,12 @@ function matchingRewardBand(rule: VerifiedBenefitRule, amount: number) {
   return rule.rewardBands.find(
     (band) =>
       amount >= (band.minTransactionAmount ?? 0) &&
-      (band.maxTransactionAmountExclusive === undefined ||
-        amount < band.maxTransactionAmountExclusive)
+      (band.maxTransactionAmountExclusive === undefined || amount < band.maxTransactionAmountExclusive)
   );
 }
 
-function calculateFormula(
-  formula: VerifiedBenefitRule["rewardBands"][number]["formula"],
-  amount: number
-) {
-  if (formula.kind === "rate") return amount * formula.rate;
+function calculateFormula(formula: VerifiedBenefitRule["rewardBands"][number]["formula"], amount: number) {
+  if (formula.kind === "rate") return Math.round(amount * formula.rate * 1e6) / 1e6;
   if (formula.kind === "fixed") return Math.min(amount, formula.amount);
   return (amount / formula.assumedPricePerLiter) * formula.wonPerLiter;
 }
@@ -414,10 +414,7 @@ function ruleMonthlyCap(
   return candidates.length > 0 ? Math.min(...candidates) : null;
 }
 
-function transactionCategorySpend(
-  transactions: ScenarioTransaction[],
-  rule: VerifiedBenefitRule
-) {
+function transactionCategorySpend(transactions: ScenarioTransaction[], rule: VerifiedBenefitRule) {
   return transactions
     .filter((transaction) => appliesToCategory(rule, transaction.category))
     .reduce((sum, transaction) => sum + transaction.amount, 0);
@@ -426,10 +423,12 @@ function transactionCategorySpend(
 export function calculateMonth(
   card: VerifiedCard,
   currentTransactions: ScenarioTransaction[],
-  previousTransactions: ScenarioTransaction[]
+  previousTransactions: ScenarioTransaction[],
+  recognizedPrevious?: number
 ): MonthlyCalculation {
   const currentSpend = currentTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-  const previousQualifyingSpend = calculateQualifyingSpend(card, previousTransactions);
+  const previousQualifyingSpend = recognizedPrevious ?? calculateQualifyingSpend(card, previousTransactions);
+  const excluded = new Set<ScenarioTransaction>();
   const appliedTier = getApplicableTier(card, previousQualifyingSpend);
   const { groupCaps, activatedBonusLabels } = resolveCaps(appliedTier, previousTransactions);
   const ruleApplied = new Map<string, number>();
@@ -437,9 +436,15 @@ export function calculateMonth(
   const ruleSpend = new Map<string, number>();
   const ruleCount = new Map<string, number>();
   const groupApplied = new Map<string, number>();
+  const fallback = new Map<string, number>();
   let mainTotalApplied = 0;
 
-  currentTransactions.forEach((transaction) => {
+  const ordered = card.priorityCategory
+    ? [...currentTransactions].sort(
+        (a, b) => Number(b.category === card.priorityCategory) - Number(a.category === card.priorityCategory)
+      )
+    : currentTransactions;
+  ordered.forEach((transaction) => {
     if (card.excludedBenefitTags.some((tag) => transaction.tags.includes(tag))) return;
 
     const candidates = card.benefitRules
@@ -455,12 +460,15 @@ export function calculateMonth(
         if ((ruleCount.get(rule.id) ?? 0) >= (rule.monthlyCountCap ?? Number.POSITIVE_INFINITY)) {
           return false;
         }
-        return Boolean(matchingRewardBand(rule, transaction.amount));
+        return Boolean(matchingRewardBand(rule, transaction.id === "general" ? 0 : transaction.amount));
       })
       .map((rule) => {
-        const band = matchingRewardBand(rule, transaction.amount);
-        const amount = Math.min(transaction.amount,rule.perTransactionSpendCap ?? Infinity,
-          Math.max(0, (rule.monthlySpendCap ?? Infinity) - (ruleSpend.get(rule.id) ?? 0)));
+        const band = matchingRewardBand(rule, transaction.id === "general" ? 0 : transaction.amount);
+        const amount = Math.min(
+          transaction.amount,
+          rule.perTransactionSpendCap ?? Infinity,
+          Math.max(0, (rule.monthlySpendCap ?? Infinity) - (ruleSpend.get(rule.id) ?? 0))
+        );
         const raw = band && amount > 0 ? calculateFormula(band.formula, amount) : 0;
         return {
           rule,
@@ -476,35 +484,44 @@ export function calculateMonth(
           a.rule.id.localeCompare(b.rule.id)
       );
 
-    const selected = candidates[0];
-    if (!selected) return;
+    // A depleted category can fall back to the base reward. Only explicitly
+    // cumulative bonus rules may pay in addition to a regular reward.
+    let regularPaid = false;
+    for (const selected of candidates) {
+      const { rule, raw } = selected;
+      if (regularPaid && !rule.stackable) continue;
+      const effectiveRuleCap = ruleMonthlyCap(rule, appliedTier, previousQualifyingSpend);
+      const remainingRule =
+        effectiveRuleCap === null
+          ? Number.POSITIVE_INFINITY
+          : Math.max(0, effectiveRuleCap - (ruleApplied.get(rule.id) ?? 0));
+      const remainingGroup =
+        !rule.separateFromMainCap && rule.capGroupId && groupCaps[rule.capGroupId] !== undefined
+          ? Math.max(0, groupCaps[rule.capGroupId] - (groupApplied.get(rule.capGroupId) ?? 0))
+          : Number.POSITIVE_INFINITY;
+      const remainingTotal =
+        !rule.separateFromMainCap && appliedTier?.totalCap !== undefined
+          ? Math.max(0, appliedTier.totalCap - mainTotalApplied)
+          : Number.POSITIVE_INFINITY;
+      const saving = Math.max(0, Math.min(raw, remainingRule, remainingGroup, remainingTotal));
 
-    const { rule, raw } = selected;
-    const effectiveRuleCap = ruleMonthlyCap(rule, appliedTier, previousQualifyingSpend);
-    const remainingRule =
-      effectiveRuleCap === null
-        ? Number.POSITIVE_INFINITY
-        : Math.max(0, effectiveRuleCap - (ruleApplied.get(rule.id) ?? 0));
-    const remainingGroup =
-      !rule.separateFromMainCap && rule.capGroupId && groupCaps[rule.capGroupId] !== undefined
-        ? Math.max(0, groupCaps[rule.capGroupId] - (groupApplied.get(rule.capGroupId) ?? 0))
-        : Number.POSITIVE_INFINITY;
-    const remainingTotal =
-      !rule.separateFromMainCap && appliedTier?.totalCap !== undefined
-        ? Math.max(0, appliedTier.totalCap - mainTotalApplied)
-        : Number.POSITIVE_INFINITY;
-    const saving = Math.max(0, Math.min(raw, remainingRule, remainingGroup, remainingTotal));
+      ruleBeforeCaps.set(rule.id, (ruleBeforeCaps.get(rule.id) ?? 0) + raw);
+      if (saving <= 0) continue;
+      if (!rule.stackable) regularPaid = true;
+      if (rule.excessRate && saving < raw) {
+        const remainder = selected.amount * (1 - saving / raw);
+        fallback.set(rule.id, (fallback.get(rule.id) ?? 0) + remainder * rule.excessRate);
+      }
+      if (card.performance.excludeRewardedSpend || rule.excludeRewardedSpend) excluded.add(transaction);
+      ruleSpend.set(rule.id, (ruleSpend.get(rule.id) ?? 0) + selected.amount);
 
-    ruleBeforeCaps.set(rule.id, (ruleBeforeCaps.get(rule.id) ?? 0) + raw);
-    if (saving <= 0) return;
-    ruleSpend.set(rule.id, (ruleSpend.get(rule.id) ?? 0) + selected.amount);
-
-    ruleApplied.set(rule.id, (ruleApplied.get(rule.id) ?? 0) + saving);
-    ruleCount.set(rule.id, (ruleCount.get(rule.id) ?? 0) + 1);
-    if (!rule.separateFromMainCap) {
-      mainTotalApplied += saving;
-      if (rule.capGroupId) {
-        groupApplied.set(rule.capGroupId, (groupApplied.get(rule.capGroupId) ?? 0) + saving);
+      ruleApplied.set(rule.id, (ruleApplied.get(rule.id) ?? 0) + saving);
+      ruleCount.set(rule.id, (ruleCount.get(rule.id) ?? 0) + 1);
+      if (!rule.separateFromMainCap) {
+        mainTotalApplied += saving;
+        if (rule.capGroupId) {
+          groupApplied.set(rule.capGroupId, (groupApplied.get(rule.capGroupId) ?? 0) + saving);
+        }
       }
     }
   });
@@ -515,17 +532,21 @@ export function calculateMonth(
     spend: ruleSpend.get(rule.id) ?? 0,
     transactionCount: ruleCount.get(rule.id) ?? 0,
     savingBeforeCaps: ruleBeforeCaps.get(rule.id) ?? 0,
-    saving: ruleApplied.get(rule.id) ?? 0,
+    saving: ((ruleApplied.get(rule.id) ?? 0) + (fallback.get(rule.id) ?? 0)) * (card.pointValue ?? 1),
     effectiveCap: ruleMonthlyCap(rule, appliedTier, previousQualifyingSpend)
   }));
   const grossBenefit = ruleSavings.reduce((sum, rule) => sum + rule.saving, 0);
-  const international = card.overseasAnnualFee && (currentTransactions.some(t=>t.channel==="overseas") || previousTransactions.some(t=>t.channel==="overseas"));
+  const international =
+    card.overseasAnnualFee &&
+    (currentTransactions.some((t) => t.channel === "overseas") ||
+      previousTransactions.some((t) => t.channel === "overseas"));
   const monthlyFee = (international ? card.overseasAnnualFee! : card.annualFee) / 12;
   const netBenefit = grossBenefit - monthlyFee;
 
   return {
     currentSpend,
     previousQualifyingSpend,
+    nextQualifyingSpend: calculateQualifyingSpend(card, currentTransactions, excluded),
     grossBenefit,
     monthlyFee,
     netBenefit,
@@ -535,6 +556,28 @@ export function calculateMonth(
     activatedBonusLabels,
     ruleSavings
   };
+}
+
+// Without a statement for two months ago we assume last month earned the
+// tier reached by its own eligible payments. Only rewarded payments are removed.
+export function projectYear(card: VerifiedCard, now: ScenarioTransaction[], prior: ScenarioTransaction[]) {
+  const conditional =
+    card.performance.excludeRewardedSpend || card.benefitRules.some((rule) => rule.excludeRewardedSpend);
+  const previous = conditional
+    ? calculateMonth(card, prior, prior).nextQualifyingSpend
+    : calculateQualifyingSpend(card, prior);
+  const current = calculateMonth(card, now, prior, previous);
+  const next = calculateMonth(card, now, now, current.nextQualifyingSpend);
+  let gross = current.grossBenefit + next.grossBenefit;
+  let last = next;
+  for (let month = 2; month < 12; month++) {
+    if (conditional && last.previousQualifyingSpend !== last.nextQualifyingSpend) {
+      last = calculateMonth(card, now, now, last.nextQualifyingSpend);
+    }
+    gross += last.grossBenefit;
+  }
+  const annualBenefit = gross - current.monthlyFee * 12;
+  return { current, next, annualBenefit };
 }
 
 function buildQualifiedPreviousTransactions(total: number): ScenarioTransaction[] {
@@ -558,20 +601,13 @@ function topBenefitLabels(result: MonthlyCalculation) {
     .map((rule) => rule.label);
 }
 
-export function analyzeVerifiedCard(
-  card: VerifiedCard,
-  inputProfile: SpendingProfile
-): VerifiedCardAnalysis {
+export function analyzeVerifiedCard(card: VerifiedCard, inputProfile: SpendingProfile): VerifiedCardAnalysis {
   const profile = normalizeProfile(inputProfile);
   const transactions = buildScenarioTransactions(profile);
   const currentSpend = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-  const potential = calculateMonth(
-    card,
-    transactions,
-    buildQualifiedPreviousTransactions(currentSpend)
-  );
-  const sustainable = calculateMonth(card, transactions, transactions);
-  const nextQualifyingSpend = calculateQualifyingSpend(card, transactions);
+  const potential = calculateMonth(card, transactions, buildQualifiedPreviousTransactions(currentSpend));
+  const { current: sustainable, annualBenefit: annualSaving } = projectYear(card, transactions, transactions);
+  const nextQualifyingSpend = sustainable.nextQualifyingSpend;
   const topBenefits = topBenefitLabels(sustainable);
   const performanceGap = Math.max(0, card.performance.minimumSpend - nextQualifyingSpend);
   const reason =
@@ -580,7 +616,9 @@ export function analyzeVerifiedCard(
           card.performance.minimumSpend
         )}보다 ${formatWon(performanceGap)} 부족해 지속 피킹률이 낮아집니다.`
       : `${sustainable.appliedTier?.label ?? "실적 조건 없음"} 기준으로 ${
-          topBenefits.length > 0 ? `${topBenefits.join(", ")} 혜택이 적용됩니다.` : "적용 가능한 혜택이 없습니다."
+          topBenefits.length > 0
+            ? `${topBenefits.join(", ")} 혜택이 적용됩니다.`
+            : "적용 가능한 혜택이 없습니다."
         } 연회비 월할 ${formatWon(sustainable.monthlyFee)}을 차감한 순혜택으로 피킹률을 계산했습니다.`;
 
   return {
@@ -590,7 +628,7 @@ export function analyzeVerifiedCard(
     potential,
     sustainable,
     nextQualifyingSpend,
-    annualSaving: sustainable.netBenefit * 12,
+    annualSaving,
     pickingRate: sustainable.pickingRate,
     reason,
     assumptionSummary: [
@@ -755,7 +793,7 @@ function optimizerTransaction(
     amount: roundUpToThousand(amount),
     category,
     channel,
-    merchant: rule.merchantScope[0] ?? rule.label,
+    merchant: rule.eligibleMerchants?.[0] ?? rule.merchantScope[0] ?? rule.label,
     tags: Array.from(new Set([...(rule.requiredTags ?? []), ...forcedTags, channel]))
   };
 }
@@ -860,7 +898,9 @@ function completeRecurringScenario(
   const completed = [...transactions];
   const qualifyingGap = Math.max(
     0,
-    targetQualifyingSpend - calculateQualifyingSpend(card, completed)
+    targetQualifyingSpend - (card.performance.excludeRewardedSpend
+      ? calculateMonth(card,completed,completed,targetQualifyingSpend).nextQualifyingSpend
+      : calculateQualifyingSpend(card, completed))
   );
   if (qualifyingGap > 0) {
     completed.push({
@@ -938,7 +978,7 @@ function buildMaximumScenario(
   );
   const calculation = calculateMonth(card, transactions, transactions);
   const totalSpend = calculation.currentSpend;
-  const nextQualifyingSpend = calculateQualifyingSpend(card, transactions);
+  const nextQualifyingSpend = calculation.nextQualifyingSpend;
   const allocation = benefitCategories
     .map((category) => {
       const amount = transactions
@@ -1014,7 +1054,8 @@ function optimizeCardForTier(card: VerifiedCard, tier: CardCapTier) {
         const transactions = transactionsFromCounts(units, counts);
         const scenario = buildMaximumScenario(card, transactions, tier.minPreviousSpend);
         if (scenario.totalSpend > maximumScenarioRange.max) return;
-        if (compareMaximumScenarios(scenario, best) < 0) best = scenario;
+        if (scenario.nextQualifyingSpend >= (scenario.calculation.appliedTier?.minPreviousSpend ?? 0) &&
+            compareMaximumScenarios(scenario, best) < 0) best = scenario;
         candidates.push({ counts, scenario });
       });
     });

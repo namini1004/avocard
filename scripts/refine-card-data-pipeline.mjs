@@ -179,7 +179,7 @@ function splitLines(value) {
     .filter(Boolean);
 }
 
-function extractApolloState(html) {
+export function extractApolloState(html) {
   const marker = "window.__APOLLO_STATE__=";
   const index = html.indexOf(marker);
   if (index < 0) return null;
@@ -208,7 +208,7 @@ function extractApolloState(html) {
   return null;
 }
 
-function findApolloCard(state, cardAdId) {
+export function findApolloCard(state, cardAdId) {
   const rootQuery = state?.ROOT_QUERY ?? {};
   for (const value of Object.values(rootQuery)) {
     const card = value?.cardAd;
@@ -737,4 +737,4 @@ async function main() {
   console.log(JSON.stringify(summary, null, 2));
 }
 
-await main();
+if (import.meta.url === (await import("node:url")).pathToFileURL(process.argv[1] ?? "").href) await main();

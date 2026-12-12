@@ -1,5 +1,6 @@
 import type { VerifiedCard } from "./verified-card-types.ts";
 import { additionalCards } from "./additional-cards.ts";
+import { recheckedCards } from "./rechecked-cards.ts";
 
 const verifiedAt = "2026-12-12";
 
@@ -16,6 +17,7 @@ const commonBenefitExclusions = [
 
 export const verifiedCards: VerifiedCard[] = [
   ...additionalCards,
+  ...recheckedCards,
   {
     slug: "bc-macao",
     name: "BC바로 MACAO 카드",

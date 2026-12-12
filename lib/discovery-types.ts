@@ -1,6 +1,6 @@
 import type { BenefitCategory } from "../data/verified-card-types.ts";
 
-export type ChoiceMode = "easy" | "benefit" | "maximum";
+export type ChoiceMode = "easy" | "benefit" | "maximum" | "year";
 export type Expense = {
   category: BenefitCategory;
   amount: number;
@@ -9,7 +9,15 @@ export type Expense = {
   weekend: boolean;
   night: boolean;
   autopay: boolean;
-  time?: "day" | "afternoon" | "evening" | "night" | "late" | "morning" | "";
+  time?:
+    | "day"
+    | "lunch"
+    | "afternoon"
+    | "evening"
+    | "night"
+    | "late"
+    | "morning"
+    | "";
   direct?: boolean;
   usd10?: boolean;
 };
@@ -43,6 +51,14 @@ export const expenseOptions: {
       "미지정",
       "쿠팡",
       "네이버페이",
+      "NH페이",
+      "하나Pay",
+      "교보문고",
+      "YES24",
+      "롯데ON",
+      "CJ온스타일",
+      "현대Hmall",
+      "GS SHOP",
       "컬리",
       "SSG.COM",
       "G마켓",
@@ -67,12 +83,21 @@ export const expenseOptions: {
       "트레이더스",
       "GS더프레시",
       "롯데슈퍼",
+      "농협하나로마트",
+      "이마트 에브리데이",
     ],
   },
   {
     category: "fuel",
     label: "주유",
-    merchants: ["미지정", "SK에너지", "GS칼텍스", "HD현대오일뱅크", "S-OIL"],
+    merchants: [
+      "미지정",
+      "SK에너지",
+      "GS칼텍스",
+      "HD현대오일뱅크",
+      "S-OIL",
+      "농협주유소",
+    ],
   },
   {
     category: "coffee",
@@ -86,6 +111,8 @@ export const expenseOptions: {
       "커피빈",
       "메가MGC커피",
       "매머드커피",
+      "블루보틀",
+      "컴포즈커피",
       "기타 카페",
     ],
   },
@@ -107,7 +134,7 @@ export const expenseOptions: {
   { category: "transport", label: "대중교통", merchants: ["버스·지하철"] },
   { category: "dining", label: "외식", merchants: ["음식점"] },
   { category: "medical", label: "병원·약국", merchants: ["병원", "약국"] },
-  { category: "taxi", label: "택시", merchants: ["택시"] },
+  { category: "taxi", label: "택시", merchants: ["택시", "카카오T 자동결제"] },
   {
     category: "ott",
     label: "구독",
@@ -124,6 +151,7 @@ export const expenseOptions: {
       "밀리의서재",
       "네이버플러스 멤버십",
       "쿠팡 와우",
+      "컬리멤버스",
     ],
   },
   { category: "travel", label: "해외", merchants: ["해외 가맹점"] },
@@ -145,6 +173,10 @@ export const expenseOptions: {
       "CGV 온라인 예매",
       "CGV",
       "롯데시네마",
+      "메가박스",
+      "전통시장(온누리 가맹점)",
+      "올리브영",
+      "다이소",
       "일반 국내 가맹점",
     ],
   },
@@ -196,6 +228,7 @@ export type CardChoice = {
   feeShortfall: number;
   pickingRate: number;
   annualBenefit: number;
+  annualRate: number;
   qualifyingSpend: number;
   performanceGap: number;
   maximumRate: number;

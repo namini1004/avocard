@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { verifiedCards } from "../data/verified-cards.ts";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 
@@ -45,7 +46,13 @@ try {
     .first()
     .waitFor();
   await page.waitForLoadState("networkidle");
-  assert.equal(await page.locator(".rank-item").count(), 12);
+  assert.match(await first.innerText(), /1.06%/);
+  await page.locator(".loss-toggle").click();
+  assert.equal(await page.locator(".rank-item").count(), verifiedCards.length);
+  await page.locator(".loss-toggle").click();
+  await click("1년 평균");
+  assert.match(await first.innerText(), /월평균/);
+  await click("내 소비 기준");
   await snap("desktop");
   await page.locator("#find").evaluate((e) => e.scrollIntoView());
   await snap("results");
