@@ -42,7 +42,6 @@ export type MonthlyCalculation = {
   previousQualifyingSpend: number;
   grossBenefit: number;
   monthlyFee: number;
-  netBenefitBeforeFloor: number;
   netBenefit: number;
   grossPickingRate: number;
   pickingRate: number;
@@ -460,9 +459,12 @@ export function calculateMonth(
       })
       .map((rule) => {
         const band = matchingRewardBand(rule, transaction.amount);
-        const raw = band ? calculateFormula(band.formula, transaction.amount) : 0;
+        const amount = Math.min(transaction.amount,rule.perTransactionSpendCap ?? Infinity,
+          Math.max(0, (rule.monthlySpendCap ?? Infinity) - (ruleSpend.get(rule.id) ?? 0)));
+        const raw = band && amount > 0 ? calculateFormula(band.formula, amount) : 0;
         return {
           rule,
+          amount,
           raw: Math.min(raw, rule.perTransactionCap ?? Number.POSITIVE_INFINITY)
         };
       })
@@ -494,8 +496,8 @@ export function calculateMonth(
     const saving = Math.max(0, Math.min(raw, remainingRule, remainingGroup, remainingTotal));
 
     ruleBeforeCaps.set(rule.id, (ruleBeforeCaps.get(rule.id) ?? 0) + raw);
-    ruleSpend.set(rule.id, (ruleSpend.get(rule.id) ?? 0) + transaction.amount);
     if (saving <= 0) return;
+    ruleSpend.set(rule.id, (ruleSpend.get(rule.id) ?? 0) + selected.amount);
 
     ruleApplied.set(rule.id, (ruleApplied.get(rule.id) ?? 0) + saving);
     ruleCount.set(rule.id, (ruleCount.get(rule.id) ?? 0) + 1);
@@ -517,16 +519,15 @@ export function calculateMonth(
     effectiveCap: ruleMonthlyCap(rule, appliedTier, previousQualifyingSpend)
   }));
   const grossBenefit = ruleSavings.reduce((sum, rule) => sum + rule.saving, 0);
-  const monthlyFee = card.annualFee / 12;
-  const netBenefitBeforeFloor = grossBenefit - monthlyFee;
-  const netBenefit = Math.max(0, netBenefitBeforeFloor);
+  const international = card.overseasAnnualFee && (currentTransactions.some(t=>t.channel==="overseas") || previousTransactions.some(t=>t.channel==="overseas"));
+  const monthlyFee = (international ? card.overseasAnnualFee! : card.annualFee) / 12;
+  const netBenefit = grossBenefit - monthlyFee;
 
   return {
     currentSpend,
     previousQualifyingSpend,
     grossBenefit,
     monthlyFee,
-    netBenefitBeforeFloor,
     netBenefit,
     grossPickingRate: currentSpend > 0 ? (grossBenefit / currentSpend) * 100 : 0,
     pickingRate: currentSpend > 0 ? (netBenefit / currentSpend) * 100 : 0,
@@ -693,7 +694,7 @@ function optimizedBandAndAmount(
       amount = Math.max(amount, 100000);
     }
 
-    amount = roundUpToThousand(Math.min(amount, maximum));
+    amount = roundUpToThousand(Math.min(amount, maximum, rule.perTransactionSpendCap ?? Infinity));
     if (
       amount < (band.minTransactionAmount ?? 0) ||
       (band.maxTransactionAmountExclusive !== undefined &&

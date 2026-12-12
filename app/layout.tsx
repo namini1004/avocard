@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/noto-sans-kr";
+import "@fontsource/bodoni-moda/latin-500.css";
 import "./globals.css";
 import "./discovery.css";
 
@@ -22,6 +24,12 @@ export const metadata: Metadata = {
     description:
       "카드사 광고보다 더 솔직하게, 실제로 남는 혜택을 보여드립니다.",
     type: "website",
+    images: [
+      {
+        url: "https://avocard-alpha.vercel.app/brand/wallet.webp",
+        alt: "아보카드 카드 지갑과 마스코트",
+      },
+    ],
     locale: "ko_KR",
   },
 };
@@ -30,7 +38,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f8faf8",
+  themeColor: "#f8f8f8",
 };
 
 export default function RootLayout({

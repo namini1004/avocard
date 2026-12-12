@@ -25,7 +25,7 @@ export default async function CardDetailPage({
   return (
     <>
       <Header />
-      <main className="standalone-detail">
+      <main className="standalone-detail" id="main">
         <Link href="/#find" className="text-action">
           <ArrowLeft size={17} /> 카드 고르기로
         </Link>

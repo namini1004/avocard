@@ -64,8 +64,9 @@ async function main() {
       for (const focus of ["balanced", "fuel", "shopping", "coffee", "transport"]) {
         const analysis = analyzeVerifiedCard(card, createRankingProfile(total, focus));
         assert.ok(analysis.sustainable.grossBenefit >= 0, `${card.slug}: negative gross benefit`);
-        assert.ok(analysis.sustainable.netBenefit >= 0, `${card.slug}: negative net benefit`);
-        assert.ok(analysis.sustainable.pickingRate >= 0, `${card.slug}: negative picking rate`);
+        const {grossBenefit, netBenefit, monthlyFee, pickingRate} = analysis.sustainable;
+        assert.equal(netBenefit, grossBenefit - monthlyFee);
+        assert.equal(pickingRate, (netBenefit / total) * 100);
         assert.equal(
           analysis.sustainable.currentSpend,
           total,
@@ -86,7 +87,7 @@ async function main() {
   assert.equal(Math.round(zeroMonth.netBenefit), 4350, "ZERO annual fee deduction changed");
   assert.equal(Number(zeroMonth.pickingRate.toFixed(2)), 0.62, "ZERO picking rate changed");
 
-  const loca = verifiedCards.find((card) => card.slug === "loca-likit-1-2");
+  const loca = verifiedCards.find((card) => card.slug === "loca-likit-2-0");
   assert.ok(loca, "LOCA fixture missing");
   const locaMonth = calculateMonth(
     loca,
@@ -96,7 +97,7 @@ async function main() {
     ],
     []
   );
-  assert.equal(Math.round(locaMonth.grossBenefit), 9300, "LOCA online priority changed");
+  assert.equal(Math.round(locaMonth.grossBenefit), 8400, "LOCA domestic rate changed");
 
   const macao = verifiedCards.find((card) => card.slug === "bc-macao");
   assert.ok(macao, "MACAO fixture missing");

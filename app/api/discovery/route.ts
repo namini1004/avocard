@@ -3,7 +3,7 @@ import { discoverCards } from "@/lib/card-discovery";
 export async function POST(request: Request) {
   try {
     const body = await request.text();
-    if (body.length > 12000)
+    if (body.length > 24000)
       return Response.json(
         { error: "입력 항목이 너무 많습니다." },
         { status: 413 },

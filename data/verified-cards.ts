@@ -1,6 +1,7 @@
 import type { VerifiedCard } from "./verified-card-types.ts";
+import { additionalCards } from "./additional-cards.ts";
 
-const verifiedAt = "2026-07-30";
+const verifiedAt = "2026-12-12";
 
 const commonBenefitExclusions = [
   "tax",
@@ -14,6 +15,7 @@ const commonBenefitExclusions = [
 ];
 
 export const verifiedCards: VerifiedCard[] = [
+  ...additionalCards,
   {
     slug: "bc-macao",
     name: "BC바로 MACAO 카드",
@@ -28,7 +30,7 @@ export const verifiedCards: VerifiedCard[] = [
       defaultWeight: 1,
       categoryWeights: { fuel: 0 },
       excludedTags: [
-        ...commonBenefitExclusions,
+        ...commonBenefitExclusions.filter(tag => tag !== "interest_free_installment"),
         "social_insurance",
         "utility",
         "school_fee",
@@ -120,7 +122,7 @@ export const verifiedCards: VerifiedCard[] = [
         capGroupId: "domestic",
         performanceWeight: 0,
         sourceId: "bc-macao-page",
-        note: "한 번의 결제금액에 따라 3%·5%·7%·10%가 적용되며, 주유 매출은 전월실적에서 제외됩니다."
+        note: "건당 3만원 미만 3%, 3만원 이상 5%, 5만원 이상 7%, 7만원 이상 10%입니다. 주유 매출은 전월실적에서 제외됩니다."
       },
       {
         id: "bc-macao-shopping",
@@ -151,7 +153,7 @@ export const verifiedCards: VerifiedCard[] = [
         minPreviousSpend: 300000,
         capGroupId: "domestic",
         sourceId: "bc-macao-page",
-        note: "대상 장보기 가맹점에서 건당 결제금액에 따라 3%·5%·10%가 적용됩니다."
+        note: "건당 5만원 미만 3%, 5만원 이상 5%, 10만원 이상 10%입니다. 전월 5만원 이상 5건부터 장바구니 한도를 적용합니다."
       },
       {
         id: "bc-macao-overseas",
@@ -208,7 +210,7 @@ export const verifiedCards: VerifiedCard[] = [
       minimumSpend: 200000,
       defaultWeight: 1,
       excludedTags: [
-        ...commonBenefitExclusions,
+        ...commonBenefitExclusions.filter(tag => tag !== "interest_free_installment"),
         "social_insurance",
         "utility",
         "school_fee",
@@ -267,6 +269,21 @@ export const verifiedCards: VerifiedCard[] = [
         performanceWeight: 0.5,
         sourceId: "nh20-page",
         note: "건당 2만원 이상, 건당 최대 2,500원, 월 최대 8,000원입니다."
+      },
+      {
+        id: "nh20-cgv",
+        label: "CGV 온라인 예매",
+        appliesTo: ["etc"],
+        merchantScope: ["CGV 공식 홈페이지·앱"],
+        rewardType: "discount",
+        rewardBands: [{ minTransactionAmount: 10000, formula: { kind: "fixed", amount: 2000 } }],
+        requiredTags: ["cgv_online"],
+        minPreviousSpend: 200000,
+        monthlyCountCap: 1,
+        capGroupId: "online",
+        performanceWeight: 0.5,
+        sourceId: "nh20-page",
+        note: "1만원 이상 온라인 예매 시 월 1회 2천원 할인됩니다."
       },
       {
         id: "nh20-delivery",
@@ -374,7 +391,6 @@ export const verifiedCards: VerifiedCard[] = [
     weaknesses: ["할인 대상 소비만 반복하면 다음 달 실적이 부족해질 수 있습니다.", "브랜드와 건당 금액 조건이 촘촘합니다."],
     nonCalculatedBenefits: [
       "온라인 서점·어학시험 5%",
-      "CGV 온라인 예매 2,000원",
       "앱스토어 1,000원",
       "선택형 공항라운지 또는 놀이공원"
     ],
@@ -445,11 +461,11 @@ export const verifiedCards: VerifiedCard[] = [
       {
         id: "mr-life-utility",
         label: "월납요금",
-        appliesTo: ["telecom"],
+        appliesTo: ["telecom", "etc"],
         merchantScope: ["전기", "도시가스", "SKT", "KT", "LG U+"],
         rewardType: "discount",
         rewardBands: [{ formula: { kind: "rate", rate: 0.1 } }],
-        requiredTags: ["auto_pay"],
+        requiredTags: ["monthly_bill"],
         minPreviousSpend: 300000,
         perTransactionCap: 5000,
         capGroupId: "utility",
@@ -485,20 +501,31 @@ export const verifiedCards: VerifiedCard[] = [
         note: "동물병원은 제외되며 일 1회·월 5회, 건당 최대 1,000원입니다."
       },
       {
-        id: "mr-life-night",
-        label: "야간 쇼핑·택시·식음료",
-        appliesTo: ["shopping", "taxi", "dining", "coffee"],
-        merchantScope: ["지정 온라인몰", "택시", "음식점", "커피전문점"],
-        rewardType: "discount",
-        rewardBands: [{ formula: { kind: "rate", rate: 0.1 } }],
+        id: "mr-life-laundry", label:"세탁소", appliesTo:["etc"],
+        merchantScope:["세탁소 업종"], requiredTags:["laundry"],
+        rewardType:"discount", rewardBands:[{formula:{kind:"rate",rate:0.1}}],
+        minPreviousSpend:300000, monthlyCountCap:5, perTransactionCap:1000,
+        capGroupId:"time", sourceId:"mr-life-page", note:"10% 할인, 하루 한 번 월 5회까지, 건당 최대 1천원."
+      },
+      ...([
+        ["shopping", "온라인 쇼핑", ["shopping"], ["옥션", "G마켓", "11번가", "AK몰", "티몬", "롯데홈쇼핑", "쿠팡"]],
+        ["taxi", "택시", ["taxi"], ["택시 업종"]],
+        ["food", "식음료", ["dining", "coffee"], ["음식점", "커피전문점"]]
+      ] as const).map(([key, title, categories, merchants]) => ({
+        id: "mr-life-night-" + key,
+        label: "야간 " + title,
+        appliesTo: [...categories],
+        merchantScope: [...merchants],
+        rewardType: "discount" as const,
+        rewardBands: [{ formula: { kind: "rate" as const, rate: 0.1 } }],
         requiredTags: ["night", "mr_life_night"],
         minPreviousSpend: 300000,
         perTransactionCap: 1000,
         monthlyCountCap: 10,
         capGroupId: "time",
         sourceId: "mr-life-page",
-        note: "오후 9시~오전 9시 승인 건에 영역별 일 1회·월 10회, 건당 최대 1,000원입니다."
-      },
+        note: "21시~다음 날 9시 10% 할인. 영역별 일 1회·월 10회, 건당 최대 1,000원입니다."
+      })),
       {
         id: "mr-life-weekend-mart",
         label: "주말 3대 마트",
@@ -529,10 +556,12 @@ export const verifiedCards: VerifiedCard[] = [
           }
         ],
         requiredTags: ["weekend", "major_fuel"],
+        perTransactionSpendCap: 100000,
+        monthlySpendCap: 300000,
         minPreviousSpend: 300000,
         capGroupId: "weekend",
         sourceId: "mr-life-page",
-        note: "토·일요일 리터당 60원입니다. 계산은 휘발유 환산가 1,700원/L 가정이며 월 승인금액 30만원까지 반영합니다."
+        note: "토·일요일 리터당 60원. 하루 1회, 건당 10만원·월 30만원까지, 휘발유 1,700원/L 가정. LPG 제외."
       }
     ],
     excludedBenefitTags: ["card_loan", "annual_fee", "fee", "interest", "gift_card", "prepaid"],
@@ -544,7 +573,7 @@ export const verifiedCards: VerifiedCard[] = [
     ],
     strengths: ["생활비 할인 영역이 넓습니다.", "할인받은 매출도 전월실적에 포함됩니다."],
     weaknesses: ["시간대·요일·건당 한도 때문에 최대 할인율을 그대로 받기 어렵습니다.", "소비 패턴이 흩어져 있으면 한도를 채우기 어렵습니다."],
-    nonCalculatedBenefits: ["인테이크몰 20% 할인", "세탁소 10% 할인"],
+    nonCalculatedBenefits: ["인테이크몰 20% 할인"],
     calculationCoverage: "core_monetary",
     verification: {
       status: "verified",
@@ -562,92 +591,6 @@ export const verifiedCards: VerifiedCard[] = [
       ]
     },
     color: { background: "#2b2e32", foreground: "#ffffff", accent: "#e2d56b" }
-  },
-  {
-    slug: "loca-likit-1-2",
-    name: "LOCA LIKIT 1.2",
-    issuer: "롯데",
-    cardType: "credit",
-    status: "active",
-    summary: "전월실적과 월 한도 없이 국내외 1.2%, 온라인 1.5%를 할인합니다.",
-    advertisedBenefit: "어디서나 1.2%, 온라인 1.5% 할인",
-    annualFee: 10000,
-    performance: {
-      minimumSpend: 0,
-      defaultWeight: 1,
-      excludedTags: [],
-      description: "전월실적 조건이 없습니다."
-    },
-    capTiers: [{ id: "loca-none", label: "실적 조건 없음", minPreviousSpend: 0 }],
-    benefitRules: [
-      {
-        id: "loca-online",
-        label: "온라인",
-        appliesTo: "all",
-        merchantScope: ["온라인 가맹점"],
-        rewardType: "discount",
-        rewardBands: [{ formula: { kind: "rate", rate: 0.015 } }],
-        requiredTags: ["online"],
-        minPreviousSpend: 0,
-        priority: 20,
-        sourceId: "loca-page",
-        note: "온라인 이용금액은 할인한도 없이 1.5%가 적용됩니다."
-      },
-      {
-        id: "loca-all",
-        label: "국내외 모든 가맹점",
-        appliesTo: "all",
-        merchantScope: ["국내 가맹점", "해외 가맹점"],
-        rewardType: "discount",
-        rewardBands: [{ formula: { kind: "rate", rate: 0.012 } }],
-        minPreviousSpend: 0,
-        priority: 10,
-        sourceId: "loca-page",
-        note: "온라인 1.5%와 중복되지 않으며 더 큰 할인 하나만 적용됩니다."
-      }
-    ],
-    excludedBenefitTags: [
-      ...commonBenefitExclusions,
-      "utility",
-      "social_insurance",
-      "school_fee",
-      "university_fee",
-      "apartment_fee",
-      "public_transport",
-      "taxi",
-      "road_toll",
-      "unapproved"
-    ],
-    bestFor: ["실적 관리가 싫은 사용자", "온라인 결제가 많은 사용자"],
-    cautions: ["대중교통·택시·공과금·세금·상품권 등은 할인 대상에서 제외됩니다.", "온라인과 기본 할인은 중복되지 않습니다."],
-    strengths: ["전월실적과 월 한도가 없습니다.", "계산 구조가 단순해 혜택 예측이 쉽습니다."],
-    weaknesses: ["고정비와 교통비 비중이 크면 실제 적용 금액이 줄어듭니다.", "높은 특정 업종 할인은 없습니다."],
-    nonCalculatedBenefits: [],
-    calculationCoverage: "full_monetary",
-    verification: {
-      status: "verified",
-      verifiedAt,
-      method: "롯데카드 공식 상품 페이지와 공식 상품 안내 PDF에서 할인율·중복·제외 조건을 대조했습니다.",
-      sources: [
-        {
-          id: "loca-page",
-          type: "issuer_page",
-          title: "LOCA LIKIT 1.2 공식 상품 페이지",
-          url: "https://www.lottecard.co.kr/app/LPCDADB_V100.lc?bId=69657&vtCdKndC=P13937-A13937",
-          capturedAt: verifiedAt,
-          verifiedFields: ["발급 가능", "연회비", "할인율", "무실적·무한도", "중복 기준", "할인 제외"]
-        },
-        {
-          id: "loca-pdf",
-          type: "issuer_pdf",
-          title: "LOCA LIKIT Series 공식 상품 안내",
-          url: "https://image.lottecard.co.kr/UploadFiles/esens/pdf/pdf_normal_20210014_20211122133724.pdf",
-          capturedAt: verifiedAt,
-          verifiedFields: ["연회비", "실적 조건", "할인한도"]
-        }
-      ]
-    },
-    color: { background: "#f3eee5", foreground: "#1f2721", accent: "#d64b39" }
   },
   {
     slug: "hyundai-zero-edition3-discount",

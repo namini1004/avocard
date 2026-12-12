@@ -90,6 +90,8 @@ export type VerifiedBenefitRule = {
   minPreviousSpend?: number;
   monthlyCategorySpendMin?: number;
   perTransactionCap?: number;
+  perTransactionSpendCap?: number;
+  monthlySpendCap?: number;
   monthlyCap?: number;
   monthlyCapTiers?: RuleCapTier[];
   monthlyCountCap?: number;
@@ -148,6 +150,7 @@ export type VerifiedCard = {
   summary: string;
   advertisedBenefit: string;
   annualFee: number;
+  overseasAnnualFee?: number;
   performance: PerformancePolicy;
   capTiers: CardCapTier[];
   benefitRules: VerifiedBenefitRule[];

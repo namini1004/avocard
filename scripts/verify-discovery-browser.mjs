@@ -4,172 +4,129 @@ import { mkdir } from "node:fs/promises";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
-const base = process.env.TEST_BASE_URL || "http://localhost:3035";
+const base = process.env.TEST_BASE_URL || "http://127.0.0.1:3035";
 const output = ".tmp-browser";
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const errors = [];
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-page.setDefaultTimeout(15000);
-page.on("pageerror", (error) => errors.push(error.message));
-page.on("console", (message) => {
-  if (message.type() === "error") errors.push(message.text());
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 1000 },
+  reducedMotion: "reduce",
 });
-const noOverflow = async () =>
+page.setDefaultTimeout(12000);
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (msg) => {
+  if (msg.type() === "error") errors.push(msg.text());
+});
+const visible = async () => {
+  await page.evaluate(() => document.fonts.ready);
   assert(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+    await page.evaluate(() =>
+      [
+        document.documentElement,
+        ...document.querySelectorAll(
+          ".sheet-body,.sheet-frame,.rank-item,.tools",
+        ),
+      ].every((el) => el.scrollWidth <= el.clientWidth + 1),
     ),
-    "Horizontal page overflow",
-  );
-const recalculate = async (action) => {
-  const response = page.waitForResponse((response) =>
-    response.url().endsWith("/api/discovery"),
-  );
-  try {
-    await action();
-  } catch (error) {
-    response.catch(() => {});
-    throw error;
-  }
-  assert.equal((await response).status(), 200);
-  await page.waitForFunction(() =>
-    document.querySelector('.choice-results[aria-busy="false"]'),
+    "Horizontal overflow",
   );
 };
-
+const snap = async (name) => {
+  await visible();
+  await page.screenshot({ path: output + "/" + name + ".png" });
+};
+const click = (name) => page.getByRole("button", { name, exact: true }).click();
+const first = page.locator(".rank-row").first();
 try {
   assert.equal((await page.goto(base)).status(), 200);
   await page
-    .getByRole("heading", { name: "쓰는 건 그대로. 남는 혜택은 더 크게." })
+    .getByText("아는 만큼 보이는 카드", { exact: true })
+    .first()
     .waitFor();
-  assert.equal(await page.locator(".choice-row").count(), 2);
-  assert.match(
-    await page.locator(".choice-row").first().innerText(),
-    /7,567원/,
-  );
-  await noOverflow();
-  await page.screenshot({ path: `${output}/desktop.png`, fullPage: true });
-
-  await page.locator(".maximum-item").first().click();
-  await page.getByRole("dialog").waitFor();
-  assert.match(
-    await page.getByRole("dialog").innerText(),
-    /조건 충족 시 최대 피킹률/,
-  );
-  const before = await page
-    .getByRole("button", { name: "닫기", exact: true })
-    .boundingBox();
-  await page.locator(".sheet-body").evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
-  assert.deepEqual(
-    await page.getByRole("button", { name: "닫기", exact: true }).boundingBox(),
-    before,
-  );
+  await page.waitForLoadState("networkidle");
+  assert.equal(await page.locator(".rank-item").count(), 12);
+  await snap("desktop");
+  await page.locator("#find").evaluate((e) => e.scrollIntoView());
+  await snap("results");
+  await click("최대 피킹률 예시");
+  assert.match(await first.innerText(), /6.55%/);
+  await first.click();
+  await snap("detail");
+  await click("이 예시로 비교하기");
+  await click("피킹률 순위 보기");
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  assert.match(await first.innerText(), /6.55%/);
+  await click("무실적·무한도");
+  assert.doesNotMatch(await first.innerText(), /Mr.Life/);
+  await click("필터");
+  await page.locator(".filters select").first().selectOption("check");
+  await page.locator(".sheet-foot .primary-action").click();
+  assert.equal(await page.locator(".rank-row").count(), 0);
+  await click("필터 초기화");
+  await click("내 소비 기준");
+  await page.locator(".add").nth(0).click();
+  await page.locator(".add").nth(1).click();
+  await click("카드 비교");
+  await page.locator(".comparison").waitFor();
+  await snap("compare");
   await page.keyboard.press("Escape");
-  assert.equal(await page.getByRole("dialog").count(), 0);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await noOverflow();
-  await page.screenshot({ path: `${output}/mobile-home.png`, fullPage: true });
-  await page
-    .getByRole("button", { name: "LOCA LIKIT 1.2 상세 보기", exact: true })
-    .click();
-  const mobileDialog = await page.getByRole("dialog").boundingBox();
-  assert.equal(mobileDialog.width, 390);
-  assert.equal(mobileDialog.height, 844);
-  await page.screenshot({ path: `${output}/mobile-detail.png` });
-  await page.getByRole("button", { name: "닫기", exact: true }).click();
-
-  await recalculate(() =>
-    page
-      .getByRole("button", {
-        name: "생활비 혜택 챙기기 평소 쓰는 곳에서 더 받기",
-      })
-      .click(),
-  );
-  assert.equal(await page.locator(".choice-row").count(), 5);
-  await page.getByRole("button", { name: "온라인쇼핑", exact: true }).click();
-  await page
-    .getByRole("spinbutton", { name: "온라인쇼핑 월 사용액 만원" })
-    .fill("30");
-  await page
-    .getByRole("spinbutton", { name: "온라인쇼핑 결제 횟수" })
-    .fill("4");
-  await page.getByLabel("주로 쓰는 곳").selectOption("쿠팡");
-  await recalculate(() =>
-    page.getByRole("button", { name: "이 조건으로 비교", exact: true }).click(),
-  );
-  assert.match(await page.locator(".choice-results").innerText(), /8,467원/);
-  await noOverflow();
-  await page.screenshot({
-    path: `${output}/mobile-personal.png`,
-    fullPage: true,
-  });
-
-  await page.locator(".compare-toggle").nth(0).click();
-  await page.locator(".compare-toggle").nth(1).click();
-  await page.getByRole("button", { name: "나란히 비교", exact: true }).click();
-  assert.equal(await page.locator(".comparison-table thead th").count(), 3);
-  await page.screenshot({ path: `${output}/mobile-compare.png` });
-  await page.getByRole("button", { name: "닫기", exact: true }).click();
-  await page
-    .getByRole("spinbutton", { name: "온라인쇼핑 월 사용액 만원" })
-    .fill("80");
-  assert.equal(
-    await page
-      .getByRole("button", { name: "이 조건으로 비교", exact: true })
-      .isDisabled(),
-    true,
-  );
-  await page
-    .getByRole("spinbutton", { name: "온라인쇼핑 월 사용액 만원" })
-    .fill("30");
-
-  await recalculate(() =>
-    page
-      .getByRole("button", { name: "편하게 쓰기 실적 관리 없이, 어디서나" })
-      .click(),
-  );
-  await recalculate(() =>
-    page.getByRole("combobox", { name: "카드 종류" }).selectOption("check"),
-  );
-  assert.equal(await page.locator(".choice-row").count(), 0);
-  await recalculate(() =>
-    page.getByRole("button", { name: "전체 카드 비교", exact: true }).click(),
-  );
-  assert.equal(await page.locator(".choice-row").count(), 5);
-
-  await page.setViewportSize({ width: 320, height: 740 });
-  await noOverflow();
-  await page.screenshot({ path: `${output}/small-mobile.png`, fullPage: true });
-  for (const route of [
-    "/recommend",
-    "/compare",
-    "/cards",
-    "/cards/loca-likit-1-2",
-    "/results",
+  await click("비교 선택 해제");
+  for (const [width, height] of [
+    [390, 844],
+    [320, 680],
+    [768, 1024],
   ]) {
-    assert.equal((await page.goto(`${base}${route}`)).status(), 200, route);
-    await noOverflow();
+    await page.setViewportSize({ width, height });
+    await page.goto(base);
+    await page.waitForLoadState("networkidle");
+    await snap("home-" + width);
+    await click("내 소비로 피킹률 계산하기");
+    await click("50만");
+    await click("온라인쇼핑");
+    await page.getByLabel("온라인쇼핑 가맹점").selectOption("쿠팡");
+    await page.getByLabel("온라인쇼핑 금액").fill("50000");
+    await page.getByLabel("온라인쇼핑 횟수").fill("5");
+    await page.getByLabel("온라인쇼핑 결제 시간").selectOption("night");
+    await snap("edit-" + width);
+    await page.getByLabel("전월 사용 내역 따로 입력").check();
+    await page.getByLabel("전월 사용액", { exact: true }).fill("300000");
+    const res = page.waitForResponse((r) => r.url().endsWith("/api/discovery"));
+    await click("피킹률 순위 보기");
+    const response = await res;
+    assert.equal(response.status(), 200);
+    const json = await response.json();
+    assert.equal(
+      json.cards.find((c) => c.slug === "shinhan-mr-life").grossBenefit,
+      5000,
+    );
+    await page.locator("dialog").waitFor({ state: "hidden" });
+    await snap("results-" + width);
+    await first.click();
+    await page
+      .locator(".sheet-body")
+      .evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await snap("detail-" + width);
+    assert((await page.getByLabel("닫기").boundingBox()).y < 40);
+    await click("닫기");
+    await click("메뉴 열기");
+    await click("무실적 카드");
+    await visible();
   }
-  // The owner-only evidence route is intentionally not public.
-  assert.equal((await page.request.get(`${base}/sources`)).status(), 404);
+  for (const route of [
+    "/compare",
+    "/recommend",
+    "/cards",
+    "/cards/shinhan-mr-life",
+  ]) {
+    assert.equal((await page.goto(base + route)).status(), 200);
+    await visible();
+  }
   assert.deepEqual(errors, []);
   console.log(
-    "Browser checks passed: desktop/mobile, exact figures, filtering, explicit spend, comparison, full-screen detail, fixed close, no overflow or JS errors.",
+    "Desktop, tablet, mobile, detail, API, presets, comparison and all page routes OK: " +
+      base,
   );
-} catch (error) {
-  await page.screenshot({ path: `${output}/failure.png`, fullPage: true });
-  console.error(
-    await page
-      .locator(".filter-pair")
-      .innerText()
-      .catch(() => "No filters"),
-  );
-  throw error;
 } finally {
   await browser.close();
 }

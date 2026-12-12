@@ -1,118 +1,118 @@
 import assert from "node:assert/strict";
-import {
-  discoverCards,
-  buildConfirmedTransactions,
-  parseDiscoveryInput,
-} from "../lib/card-discovery.ts";
+import { existsSync } from "node:fs";
+import { discoverCards } from "../lib/card-discovery.ts";
 import { initialDiscovery } from "../lib/discovery-types.ts";
-
-const expense = (category, amount, merchant, extra = {}) => ({
+import { verifiedCards } from "../data/verified-cards.ts";
+const all = (data = {}) =>
+  discoverCards({ ...initialDiscovery, ...data }).cards;
+const get = (slug, data) => all(data).find((c) => c.slug === slug);
+const line = (category, merchant, amount, count = 1, extra = {}) => ({
   category,
-  amount,
   merchant,
-  count: 1,
-  night: false,
-  weekend: false,
-  autopay: false,
+  amount,
+  count,
   ...extra,
 });
-const resultFor = (expenses, total = 700000, extra = {}) =>
-  discoverCards({
-    ...initialDiscovery,
-    mode: "benefit",
-    total,
-    expenses,
-    ...extra,
-  });
-const find = (result, slug) => result.cards.find((card) => card.slug === slug);
-const loca = "loca-likit-1-2";
-const nh = "nh20-haebom-check";
-
-const baseline = discoverCards();
-assert.deepEqual(
-  baseline.cards.map((card) => card.slug),
-  [loca, "hyundai-zero-edition3-discount"],
-);
-assert.equal(Math.round(baseline.cards[0].grossBenefit), 8400);
-assert.equal(Math.round(baseline.cards[0].netBenefit), 7567);
-assert.equal(Math.round(baseline.cards[1].netBenefit), 4350);
-assert.equal(Number(baseline.cards[1].pickingRate.toFixed(2)), 0.62);
+const domesticAfterTrip = get("shinhan-simple", {
+  previous: { total: 500000, expenses: [line("travel", "해외 가맹점", 50000)] },
+});
 assert.equal(
-  find(resultFor([expense("transport", 100000, "버스·지하철")]), loca)
-    .grossBenefit,
-  7200,
+  domesticAfterTrip.annualBenefit,
+  domesticAfterTrip.grossBenefit * 12 - domesticAfterTrip.annualFee,
 );
-assert.equal(
-  find(resultFor([expense("shopping", 300000, "미지정")]), loca).grossBenefit,
-  9300,
-);
-assert.equal(
-  find(resultFor([expense("shopping", 200000, "쿠팡")]), nh).grossBenefit,
-  0,
-  "NH must not receive another card's marketplace eligibility",
-);
-const shopping = find(
-  resultFor([expense("shopping", 200000, "G마켓", { count: 4 })], 400000),
-  nh,
-);
-assert.equal(shopping.qualifyingSpend, 300000);
-assert.equal(shopping.grossBenefit, 4000, "online group limit must apply");
-assert.equal(shopping.pickingRate, 1);
-const insufficient = find(
-  resultFor([expense("shopping", 200000, "G마켓", { count: 4 })], 200000),
-  nh,
-);
-assert.equal(insufficient.performanceGap, 100000);
-assert.equal(insufficient.grossBenefit, 0);
-assert.equal(find(resultFor([], 10000), loca).netBenefit, 0);
-assert.ok(find(resultFor([], 10000), loca).feeShortfall > 0);
-assert.equal(
-  discoverCards({ ...initialDiscovery, cardType: "check" }).cards.length,
-  0,
-  "never silently relax a filter",
-);
-assert.equal(
-  resultFor([], 700000, { cardType: "check" }).cards[0].comparisonDelta,
-  null,
-);
-assert.throws(() =>
-  parseDiscoveryInput({
-    ...initialDiscovery,
-    expenses: [expense("coffee", 800000, "미지정")],
-  }),
-);
-assert.throws(() => parseDiscoveryInput({ ...initialDiscovery, total: NaN }));
-assert.throws(() =>
-  parseDiscoveryInput({
-    ...initialDiscovery,
-    expenses: [expense("mart", 100000, "이마트", { weekend: true, count: 9 })],
-  }),
-);
-for (const total of [300000, 400000, 500000, 700000, 1000000]) {
-  const input = {
-    ...initialDiscovery,
-    total,
-    expenses: [expense("shopping", 100000, "G마켓", { count: 3 })],
-  };
+assert.equal(domesticAfterTrip.repeatedRate, domesticAfterTrip.pickingRate);
+const base = all();
+assert.equal(base.length, verifiedCards.length);
+assert(!get("loca-likit-1-2"));
+assert.equal(base[0].slug, "loca-likit-2-0");
+assert.equal(base[0].grossBenefit, 8400);
+assert(base.every((c, i) => !i || base[i - 1].pickingRate >= c.pickingRate));
+for (const card of base) {
+  assert(existsSync("public/cards/" + card.slug + ".webp"));
+  assert.match(card.source.url, /^https:\/\//);
+  const replay = get(card.slug, card.example);
+  assert.equal(replay.pickingRate, card.maximumRate);
+  assert.equal(replay.previousGap, 0);
   assert.equal(
-    buildConfirmedTransactions(input).reduce(
-      (sum, item) => sum + item.amount,
-      0,
-    ),
-    total,
+    replay.totalSpend,
+    card.maximumAllocation.reduce((s, a) => s + a.amount, 0),
   );
-  for (const card of resultFor(input.expenses, total).cards) {
-    assert.equal(card.totalSpend, total);
-    assert.ok(
-      Math.abs((card.netBenefit / total) * 100 - card.pickingRate) < 1e-8,
-    );
-    assert.ok(Math.abs(card.annualBenefit - card.netBenefit * 12) < 1e-8);
-  }
+  assert.equal(replay.netBenefit, replay.grossBenefit - replay.annualFee / 12);
+  assert.equal(
+    replay.pickingRate,
+    (replay.netBenefit / replay.totalSpend) * 100,
+  );
+  assert(!replay.tiers.some((t) => t.limits.includes("undefined")));
 }
-assert.ok(
-  !JSON.stringify(baseline).includes("verifiedFields"),
-  "internal verification metadata must stay server-side",
+const mr = (data) => get("shinhan-mr-life", data);
+const shopping = (merchant = "쿠팡", count = 5, time = "night") => ({
+  total: 500000,
+  expenses: [line("shopping", merchant, 50000, count, { time })],
+});
+assert.equal(mr(shopping()).grossBenefit, 5000);
+assert.equal(mr(shopping("미지정")).grossBenefit, 0);
+assert.equal(mr(shopping("쿠팡", 1)).grossBenefit, 1000);
+assert.equal(mr(shopping("쿠팡", 5, "day")).grossBenefit, 0);
+assert.equal(mr({}).netBenefit, -1250);
+const favorite = mr({}).example;
+assert.equal(mr(favorite).grossBenefit, 34000);
+assert.equal(mr(favorite).pickingRate.toFixed(2), "6.55");
+assert.equal(all(favorite)[0].slug, "shinhan-mr-life");
+for (const [total, expected] of [
+  [299999, 0],
+  [300000, 16000],
+  [499999, 16000],
+  [500000, 34000],
+]) {
+  const c = mr({ ...favorite, previous: { total, expenses: [] } });
+  assert.equal(c.grossBenefit, expected);
+  assert.equal(c.annualBenefit, expected + 11 * 34000 - 15000);
+}
+const nh = get("nh20-haebom-check", {
+  total: 200000,
+  expenses: [line("coffee", "스타벅스", 20000)],
+});
+assert.equal(nh.previousSpend, 190000);
+assert.equal(nh.grossBenefit, 0);
+assert.equal(
+  get("nh20-haebom-check", {
+    expenses: [line("etc", "CGV 온라인 예매", 24000, 2)],
+  }).grossBenefit,
+  2000,
+);
+assert.equal(
+  get("nh20-haebom-check", { expenses: [line("etc", "CGV", 24000, 2)] })
+    .grossBenefit,
+  0,
+);
+const macao = get("bc-macao", {
+  total: 300000,
+  expenses: [line("fuel", "SK에너지", 100000)],
+  previous: { total: 300000, expenses: [] },
+});
+assert.equal(macao.qualifyingSpend, 200000);
+assert(macao.pickingRate > macao.repeatedRate);
+assert.equal(
+  get("shinhan-simple", { expenses: [line("travel", "해외 가맹점", 30000)] })
+    .annualFee,
+  get("shinhan-simple", {}).annualFee + 3000,
+);
+assert(all({ mode: "easy" }).every((c) => c.simple && c.minimumSpend === 0));
+assert(all({ cardType: "check", maxAnnualFee: 0 }).every((c) => !c.annualFee));
+assert.throws(() => all({ total: 0 }));
+assert.throws(() => all({ total: 40000, ...shopping("쿠팡", 0) }));
+assert.throws(() => all({ expenses: [line("shopping", "스타벅스", 30000)] }));
+assert.throws(() =>
+  all({
+    total: 50000,
+    expenses: [
+      line("fuel", "SK에너지", 40000),
+      line("dining", "음식점", 20000),
+    ],
+  }),
 );
 console.log(
-  "Discovery checks passed: explicit merchant eligibility, annual fee, exclusions, monthly caps, recurring performance, strict filters and exact spend totals.",
+  "Discovery OK: " +
+    base.length +
+    " examples, sources, spending, tiers, constraints, ranking and recurring benefits.",
 );
